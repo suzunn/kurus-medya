@@ -17,7 +17,21 @@ jobs:
       name: github-pages
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Pages sitesi 1 GB sınırını aşınca yayın zaman aşımına düşüyordu (1 Ara 2026).
+      # Repodan hiçbir şey silinmez; yalnız yayınlanan siteye son/gelecek videolar konur:
+      # v/: tarihi bugünden en fazla 2 gün önce olanlar ve sonrası; o/: son 10 günde eklenen önizlemeler.
+      - name: site klasörünü hazırla
+        run: |
+          mkdir -p _site/v _site/o
+          cp README.md _site/ || true
+          ESIK=$(date -u -d '-2 day' +%Y%m%d)
+          for f in v/*; do d=$(basename "$f" | cut -c1-8); if [ "$d" \> "$ESIK" ] || [ "$d" = "$ESIK" ]; then cp "$f" _site/v/; fi; done
+          SINIR=$(date -u -d '-10 day' +%s)
+          for f in o/*; do t=$(git log -1 --format=%ct -- "$f"); if [ -n "$t" ] && [ "$t" -ge "$SINIR" ]; then cp "$f" _site/o/; fi; done
+          du -sh _site _site/v _site/o
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
       - uses: actions/deploy-pages@v4
